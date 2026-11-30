@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@5ec49509d70659645262a4de30e9f261902d34a7 # v8
+        uses: astral-sh/setup-uv@8d293aae84cfe34ff8371dcea170a3c80e239e35 # v8
         with:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
