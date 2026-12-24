@@ -38,6 +38,9 @@ on:
         type: choice
         options: [pypi, testpypi]
 
+# The job only talks to PyPI, so GITHUB_TOKEN needs no permissions.
+permissions: {}
+
 jobs:
   yank:
     name: Yank ${{ inputs.version }} from ${{ inputs.target }}
