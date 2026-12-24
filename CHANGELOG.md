@@ -4,6 +4,13 @@
 
 
 
+
+## [v0.3.2] - 2026-12-24
+
+### 🐛 Bug Fixes
+
+- **deps**: patch vulnerable dependencies and require Python 3.12 (#33) ([2f3de95](https://github.com/Dev-kitx/static-docs/commit/2f3de95f12500af8b9082b75850dcfd65ac5e1ee)) by @aakashbasa
+
 ## [v0.3.1] - 2026-09-07
 
 _No notable changes._
