@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=80", "setuptools-scm>=8"]
+requires = ["setuptools>=84.2.1", "setuptools-scm>=10.3.4"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,11 +7,11 @@ name = "static-docs"
 dynamic = ["version"]
 description = "A pure-Python static documentation site generator."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 dependencies = [
-  "markdown>=3.6",
-  "pymdown-extensions>=10.0",
-  "pygments>=2.0",
+  "markdown>=3.11.4",
+  "pymdown-extensions>=14.0.1",
+  "pygments>=2.21.1",
 ]
 authors = [{name="Akash B"}]
 maintainers = [
@@ -42,7 +42,13 @@ testpaths = [
 
 [project.optional-dependencies]
 api = ["docstring-parser>=0.18"]
-dev = ["pytest", "pytest-cov", "coverage", "mypy>=1.10", "types-setuptools"]
+dev = [
+  "pytest>=9.2.0",
+  "pytest-cov>=7.1.0",
+  "coverage>=7.18.0",
+  "mypy>=2.5.0",
+  "types-setuptools>=84.2.0.20261204",
+]
 
 [project.scripts]
 static-docs = "staticnest.cli:main"
