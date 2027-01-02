@@ -1,19 +1,31 @@
 - title: Overview
   page: index.md
+  icon: house
 - title: Start
+  icon: book-open
   items:
     - page: getting-started.md
+      icon: rocket
     - page: cli-reference.md
+      icon: terminal
     - page: configuration.md
+      icon: settings
 - title: Authoring
+  icon: file-text
   items:
     - page: authoring.md
+      icon: pencil
     - page: components.md
+      icon: blocks
     - page: api-docs.md
+      icon: code
 - title: Production
+  icon: globe
   items:
     - page: search-seo-llms.md
+      icon: search
     - page: deployment.md
+      icon: cloud-upload
 - navigation-bar:
     github:
       title: GitHub

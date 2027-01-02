@@ -62,6 +62,10 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 staticnest = [
+  "assets/*.css",
+  "assets/*.js",
+  "vendor/lucide/LICENSE",
+  "vendor/lucide/icons/*.svg",
   "vendor/shadcn/LICENSE",
   "vendor/shadcn/css/base.css",
   "vendor/shadcn/css/geist.css",

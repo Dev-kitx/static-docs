@@ -1,8 +1,15 @@
 ---
 title: Static Docs
-description: Build polished documentation sites from Markdown with a pure-Python CLI.
-badge: Docs
+description: Write Markdown, run one command, and ship a fast documentation site with search, dark mode, and API reference built in.
 status: beta
+layout: home
+headline: Beautiful docs from Markdown. Just Python.
+install: pip install static-docs
+actions:
+  - title: Get started
+    link: getting-started.md
+  - title: GitHub
+    link: https://github.com/Dev-kitx/static-docs
 ---
 
 # Static Docs
@@ -10,10 +17,10 @@ status: beta
 Static Docs builds documentation sites from Markdown using a Python-only workflow. You write pages in `content/`, configure navigation with `navigation.yml`, and build static HTML into `dist/`.
 
 :::cards
-::card title="Getting started" description="Install Static Docs, scaffold a site, preview locally, and build static HTML." href="/static-docs/getting-started/"
-::card title="Components" description="Use callouts, cards, tabs, file trees, steps, badges, parameters, details, captions, and Mermaid." href="/static-docs/components/"
-::card title="API docs" description="Generate API reference pages from Python files and docstrings." href="/static-docs/api-docs/"
-::card title="Deploy" description="Publish to GitHub Pages with a GitHub Actions workflow." href="/static-docs/deployment/"
+::card icon="rocket" title="Getting started" description="Install Static Docs, scaffold a site, preview locally, and build static HTML." href="/static-docs/getting-started/"
+::card icon="blocks" title="Components" description="Use callouts, cards, tabs, file trees, steps, badges, parameters, details, captions, and Mermaid." href="/static-docs/components/"
+::card icon="code" title="API docs" description="Generate API reference pages from Python files and docstrings." href="/static-docs/api-docs/"
+::card icon="cloud-upload" title="Deploy" description="Publish to GitHub Pages with a GitHub Actions workflow." href="/static-docs/deployment/"
 :::
 
 ## What you get

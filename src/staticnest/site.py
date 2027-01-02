@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
 from html import escape
 from importlib import resources
 import json
@@ -16,11 +17,15 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 
 from staticnest.api_docs import ApiDocsOptions, generate_api_docs
+from staticnest.icons import render_icon
 from staticnest.markdown import Heading, render_markdown
 from staticnest.simpleyaml import parse_navigation_yaml, parse_yaml_mapping
 from staticnest.theme import (
     NOT_FOUND_ARTICLE_HTML,
+    Hero,
+    built_assets,
     normalize_theme_name,
+    render_brand_icon,
     render_staticnest_page,
 )
 
@@ -44,6 +49,10 @@ class SiteConfig:
     repo_url: str = ""
     repo_branch: str = "main"
     repo_docs_dir: str = "content"
+    logo: str | Path = ""
+    logo_dark: str | Path = ""
+    last_updated: bool = True
+    selection_feedback: bool = True
 
 
 @dataclass
@@ -66,6 +75,7 @@ class Page:
     draft: bool
     hide_toc: bool
     hide_sidebar: bool
+    hero: Hero | None = None
 
 
 @dataclass
@@ -75,6 +85,7 @@ class NavNode:
     url: str | None = None
     order: int = 10_000
     external: bool = False
+    icon: str = ""
     children: list["NavNode"] = field(default_factory=list)
 
 
@@ -127,6 +138,69 @@ def split_front_matter(text: str) -> tuple[dict[str, Any], str]:
     return {}, text
 
 
+def resolve_logo(root: Path, value: Any) -> str | Path:
+    """A logo is either a full URL or an image file next to the site config."""
+    logo = str(value or "").strip()
+    if not logo or logo.startswith(("https://", "http://")):
+        return logo
+    path = root / logo
+    if not path.is_file():
+        raise ValueError(f"Logo file not found: {path}")
+    return path
+
+
+def logo_asset_name(name: str, logo: Path) -> str:
+    return f"assets/img/{name}{logo.suffix.lower()}"
+
+
+def logo_url(config: SiteConfig, name: str, logo: str | Path) -> str:
+    if isinstance(logo, Path):
+        return f"{config.base_url.rstrip('/')}/{logo_asset_name(name, logo)}"
+    return logo
+
+
+def load_hero(metadata: dict[str, Any], config: SiteConfig, page_path: Path) -> Hero | None:
+    """Read the landing page fields of a page with ``layout: home``."""
+    if str(metadata.get("layout") or "").strip().lower() != "home":
+        return None
+    actions = []
+    for action in metadata.get("actions") or []:
+        if not isinstance(action, dict) or not action.get("title") or not action.get("link"):
+            raise ValueError(f"{page_path}: each entry in 'actions' needs a title and a link.")
+        link = str(action["link"])
+        if link.endswith(".md") and "://" not in link:
+            if not (config.content_dir / link).is_file():
+                raise ValueError(f"{page_path}: action links to a missing page: {link}")
+            link = build_url(Path(link), config.base_url)
+        actions.append((str(action["title"]), link))
+    return Hero(
+        headline=str(metadata.get("headline") or ""),
+        install=str(metadata.get("install") or ""),
+        actions=actions,
+    )
+
+
+def git_last_updated(content_dir: Path) -> dict[str, date]:
+    """Map each committed page to the date of its latest commit, or return nothing outside git."""
+    try:
+        # A shallow clone would credit every page to the newest commit.
+        if run_git(["rev-parse", "--is-shallow-repository"], content_dir) != "false":
+            return {}
+        log = run_git(
+            ["-c", "core.quotepath=off", "log", "--relative", "--name-only", "--format=%x00%ct", "--", "."],
+            content_dir,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+    updated: dict[str, date] = {}
+    for commit in log.split("\0")[1:]:
+        timestamp, *names = commit.split("\n")
+        committed = datetime.fromtimestamp(int(timestamp), timezone.utc).date()
+        for name in filter(None, names):
+            updated.setdefault(name, committed)
+    return updated
+
+
 def load_config(config_path: Path) -> SiteConfig:
     data = tomllib.loads(config_path.read_text())
     brand = data.get("brand", {})
@@ -166,6 +240,10 @@ def load_config(config_path: Path) -> SiteConfig:
         repo_url=str(repo.get("url") or links.get("github", "")),
         repo_branch=str(repo.get("branch") or "main"),
         repo_docs_dir=str(repo.get("docs_dir") or data.get("content_dir", "content")).strip("/"),
+        logo=resolve_logo(root, brand.get("logo")),
+        logo_dark=resolve_logo(root, brand.get("logo_dark")),
+        last_updated=read_bool(data.get("last_updated"), default=True),
+        selection_feedback=read_bool(data.get("selection_feedback"), default=True),
     )
 
 
@@ -241,6 +319,7 @@ def load_pages(config: SiteConfig) -> list[Page]:
         title = str(metadata.get("title") or rendered.title or default_title_from_path(relative_path))
         description = str(metadata.get("description") or metadata.get("summary") or rendered.summary or config.description)
         draft = bool(metadata.get("draft", False))
+        hero = load_hero(metadata, config, relative_path)
         pages.append(
             Page(
                 source_path=source_path,
@@ -259,8 +338,9 @@ def load_pages(config: SiteConfig) -> list[Page]:
                 template=metadata.get("template"),
                 is_index=relative_path.name == "index.md",
                 draft=draft,
-                hide_toc=read_bool(metadata.get("hide_toc")),
+                hide_toc=read_bool(metadata.get("hide_toc"), default=hero is not None),
                 hide_sidebar=read_bool(metadata.get("hide_sidebar")),
+                hero=hero,
             )
         )
     return [page for page in pages if not page.draft]
@@ -354,6 +434,7 @@ def build_nav_from_config(config: SiteConfig, pages: list[Page]) -> NavNode:
             url=url,
             order=int(entry.get("order", order)),
             external=bool(external_url),
+            icon=str(entry.get("icon") or ""),
         )
         node.children = [to_node(child, index) for index, child in enumerate(children_data)]
         return node
@@ -466,56 +547,30 @@ def render_nav_html(node: NavNode, current_url: str, depth: int = 0) -> str:
 
 
 def render_staticnest_nav_html(node: NavNode, current_url: str) -> str:
+    """Render sidebar items, with groups as dropdowns that start open around the current page."""
     chunks: list[str] = []
     for child in node.children:
+        icon_html = render_icon(child.icon) if child.icon else ""
+        label_html = f"{icon_html}<span>{escape(child.title)}</span>"
         if child.url:
-            active = "true" if child.url == current_url else "false"
+            is_active = child.url == current_url
+            current = ' aria-current="page"' if is_active else ""
             target = ' target="_blank" rel="noreferrer"' if child.external else ""
-            chunks.append(
-                '<li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item relative">'
-                f'<a data-slot="sidebar-menu-button" data-active="{active}" data-sidebar="menu-button" '
-                f'data-size="default" href="{escape(child.url, quote=True)}"{target} '
-                'class="peer/menu-button flex items-start gap-2 rounded-md px-2 py-1.5 text-left leading-snug ring-sidebar-ring outline-hidden '
-                'transition-[width,height,padding] focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground '
-                'data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground '
-                'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground relative min-h-[30px] w-fit max-w-full overflow-visible '
-                'border border-transparent text-[0.8rem] font-medium data-[active=true]:border-accent data-[active=true]:bg-accent '
-                '3xl:fixed:w-full 3xl:fixed:max-w-48">'
-                f"{escape(child.title)}</a></li>"
+            label_html = (
+                f'<a class="docs-nav-link" data-active="{str(is_active).lower()}"{current} '
+                f'href="{escape(child.url, quote=True)}"{target}>{label_html}</a>'
             )
-            continue
 
-        group_items = render_staticnest_nav_html(child, current_url)
-        if not group_items:
-            continue
-        state = "open" if find_nav_trail(child, current_url) else "closed"
-        chunks.append(
-            '<li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item relative">'
-            '<button data-slot="collapsible-trigger" data-sidebar="menu-button" data-size="default" data-active="false" '
-            'class="peer/menu-button group/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left '
-            'ring-sidebar-ring outline-hidden transition-[width,height,padding] focus-visible:ring-2 active:bg-sidebar-accent '
-            'active:text-sidebar-accent-foreground data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground '
-            'data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground '
-            'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-8 text-[0.8rem] font-medium" '
-            f'type="button" aria-expanded="{str(state == "open").lower()}" data-state="{state}" '
-            "onclick=\"const isOpen = this.getAttribute('data-state') === 'open'; "
-            "const nextState = isOpen ? 'closed' : 'open'; "
-            "const panel = this.nextElementSibling; "
-            "this.setAttribute('data-state', nextState); "
-            "this.setAttribute('aria-expanded', String(nextState === 'open')); "
-            "panel.setAttribute('data-state', nextState); "
-            "panel.style.gridTemplateRows = nextState === 'open' ? '1fr' : '0fr';\">"
-            f"{escape(child.title)}"
-            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" '
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
-            'class="lucide lucide-chevron-right ml-auto transition-[stroke,rotate] duration-200 group-data-[state=open]/menu-button:rotate-90 group-data-[state=closed]/menu-button:stroke-muted-foreground">'
-            '<path d="m9 18 6-6-6-6"></path></svg></button>'
-            f'<div data-state="{state}" data-slot="collapsible-content" style="grid-template-rows: {"1fr" if state == "open" else "0fr"}" '
-            'class="grid transition-[grid-template-rows] py-0.5">'
-            '<ul data-slot="sidebar-menu-sub" data-sidebar="menu-sub" '
-            'class="overflow-hidden ml-3.5 flex flex-col gap-0.5 border-l border-sidebar-border pl-2.5">'
-            f"{group_items}</ul></div></li>"
-        )
+        items_html = render_staticnest_nav_html(child, current_url)
+        if not items_html:
+            if child.url:
+                chunks.append(f"<li>{label_html}</li>")
+        else:
+            open_attr = " open" if find_nav_trail(child, current_url) else ""
+            chunks.append(
+                f'<li><details class="docs-nav-folder"{open_attr}><summary>{label_html}{render_icon("chevron-right")}'
+                f"</summary><ul>{items_html}</ul></details></li>"
+            )
     return "".join(chunks)
 
 
@@ -533,13 +588,9 @@ def render_staticnest_toc_html(headings: list[Heading]) -> str:
     for heading in headings:
         if heading.level not in (2, 3):
             continue
-        depth_class = ' data-[depth=3]:pl-4 data-[depth=4]:pl-6'
         chunks.append(
-            f'<a href="#{escape(heading.slug, quote=True)}" '
-            'class="staticnest-toc-link text-muted-foreground hover:text-foreground data-[active=true]:text-foreground '
-            f'text-[0.8rem] no-underline transition-colors{depth_class}" '
-            f'data-active="false" data-depth="{heading.level}" onclick="deferSetActiveTocLink(\'#{escape(heading.slug, quote=True)}\');">'
-            f"{escape(heading.text)}</a>"
+            f'<a href="#{escape(heading.slug, quote=True)}" class="staticnest-toc-link" '
+            f'data-active="false" data-depth="{heading.level}">{escape(heading.text)}</a>'
         )
     return "".join(chunks)
 
@@ -626,34 +677,21 @@ def render_staticnest_pager_html(nav_tree: NavNode, page: Page) -> str:
     if previous_item is None and next_item is None:
         return ""
 
-    button_class = (
-        "inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-all "
-        "bg-secondary text-secondary-foreground hover:bg-secondary/80 h-8 rounded-md gap-1.5 px-3 shadow-none"
-    )
     previous_html = ""
     if previous_item:
         previous_html = (
-            f'<a data-slot="button" class="{button_class}" href="{escape(previous_item.url, quote=True)}">'
-            '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" '
-            'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-            '<path d="M5 12l14 0"></path><path d="M5 12l6 6"></path><path d="M5 12l6 -6"></path></svg>'
-            f'<span class="max-[500px]:hidden">{escape(previous_item.title)}</span></a>'
+            f'<a class="docs-pager-link" href="{escape(previous_item.url, quote=True)}">'
+            f'<strong>{render_icon("arrow-left")}{escape(previous_item.title)}</strong><span>Previous page</span></a>'
         )
 
     next_html = ""
     if next_item:
         next_html = (
-            f'<a data-slot="button" class="{button_class} ml-auto" href="{escape(next_item.url, quote=True)}">'
-            f'<span class="max-[500px]:hidden">{escape(next_item.title)}</span>'
-            '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" '
-            'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-            '<path d="M5 12l14 0"></path><path d="M13 18l6 -6"></path><path d="M13 6l6 6"></path></svg></a>'
+            f'<a class="docs-pager-link next" href="{escape(next_item.url, quote=True)}">'
+            f'<strong>{escape(next_item.title)}{render_icon("arrow-right")}</strong><span>Next page</span></a>'
         )
 
-    return (
-        '<div class="mx-auto mt-12 flex h-16 w-full max-w-2xl flex-wrap items-center gap-2 px-4 md:px-0">'
-        f"{previous_html}{next_html}</div>"
-    )
+    return f'<nav class="docs-pager" aria-label="Previous and next pages">{previous_html}{next_html}</nav>'
 
 
 def render_top_nav_html(items: list[TopNavItem]) -> str:
@@ -710,6 +748,11 @@ def write_theme_assets(config: SiteConfig) -> tuple[bool, bool]:
             if destination.exists():
                 shutil.rmtree(destination)
             shutil.copytree(source_dir, destination)
+    for asset_path, content in built_assets().items():
+        (config.output_dir / "assets" / asset_path).write_text(content)
+    for name, logo in (("logo", config.logo), ("logo-dark", config.logo_dark)):
+        if isinstance(logo, Path):
+            shutil.copyfile(logo, config.output_dir / logo_asset_name(name, logo))
     return False, False
 
 
@@ -718,6 +761,14 @@ def absolute_url(base_url: str, page_url: str = "") -> str:
     if page_url.startswith(("http://", "https://")):
         return page_url
     return base + page_url.lstrip("/")
+
+
+def public_url(config: SiteConfig, page_url: str) -> str:
+    """Full address of a page. ``site_url`` often already ends with the ``base_url`` path."""
+    base_path = config.base_url.rstrip("/")
+    if base_path and urlparse(config.site_url).path.rstrip("/") == base_path:
+        page_url = page_url.removeprefix(base_path + "/")
+    return absolute_url(config.site_url, page_url)
 
 
 def build_search_index(pages: list[Page]) -> list[dict[str, Any]]:
@@ -757,7 +808,7 @@ def write_search_index(output_dir: Path, search_index: list[dict[str, Any]]) -> 
 
 def write_seo_files(config: SiteConfig, pages: list[Page]) -> None:
     urls = "\n".join(
-        f"  <url><loc>{escape(absolute_url(config.site_url, page.url))}</loc></url>"
+        f"  <url><loc>{escape(public_url(config, page.url))}</loc></url>"
         for page in pages
     )
     sitemap = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n'
@@ -771,6 +822,10 @@ def clean_markdown_for_llm(source_path: Path) -> str:
     return body.strip()
 
 
+def markdown_export_name(page: Page) -> str:
+    return page.relative_path.with_suffix(".md").as_posix().replace("/", "-")
+
+
 def write_llm_files(config: SiteConfig, pages: list[Page]) -> None:
     index_lines = [f"# {config.title}", "", config.description.strip(), "", "## Pages"]
     full_lines = [f"# {config.title}", ""]
@@ -778,8 +833,7 @@ def write_llm_files(config: SiteConfig, pages: list[Page]) -> None:
     page_dir.mkdir(parents=True, exist_ok=True)
     for page in pages:
         clean_md = clean_markdown_for_llm(page.source_path)
-        page_export = page.relative_path.with_suffix(".md").as_posix().replace("/", "-")
-        (page_dir / page_export).write_text(clean_md + "\n")
+        (page_dir / markdown_export_name(page)).write_text(clean_md + "\n")
         index_lines.append(f"- [{page.title}]({page.url}) - {page.summary}")
         full_lines.extend([f"## {page.title}", "", f"URL: {page.url}", "", clean_md, ""])
     (config.output_dir / "llms.txt").write_text("\n".join(line for line in index_lines if line is not None).strip() + "\n")
@@ -832,10 +886,19 @@ def build_site(config_path: Path, *, live_reload: bool = False, version_token: s
     write_seo_files(config, pages)
     write_llm_files(config, pages)
 
+    brand_icon_html = render_brand_icon(
+        logo_url(config, "logo", config.logo), logo_url(config, "logo-dark", config.logo_dark)
+    )
+    updated = git_last_updated(config.content_dir) if config.last_updated else {}
+
     for page in pages:
         output_path = output_path_for(page, config.output_dir)
         output_path.parent.mkdir(parents=True, exist_ok=True)
         html = render_staticnest_page(
+            brand_icon_html=brand_icon_html,
+            hero=page.hero,
+            selection_feedback=config.selection_feedback,
+            last_updated=None if page.hero else updated.get(page.relative_path.as_posix()),
             site_title=config.title,
             brand_name=config.brand_name,
             description=config.description,
@@ -852,10 +915,12 @@ def build_site(config_path: Path, *, live_reload: bool = False, version_token: s
             top_nav_html=render_top_nav_html(top_nav_items),
             header_action_html=render_header_action_html(header_action),
             current_url=base_url,
-            canonical_url=absolute_url(config.site_url, page.url),
+            canonical_url=public_url(config, page.url),
             github_url=header_action.url,
             feedback_url=feedback_url,
             edit_url=build_edit_url(config, page),
+            markdown_url=f"{base_url}llms-pages/{markdown_export_name(page)}",
+            accent=config.accent,
             live_reload=live_reload,
             live_reload_path="/__staticnest_version",
         )
@@ -863,6 +928,7 @@ def build_site(config_path: Path, *, live_reload: bool = False, version_token: s
         copy_page_images(page, output_path)
 
     not_found_html = render_staticnest_page(
+        brand_icon_html=brand_icon_html,
         site_title=config.title,
         brand_name=config.brand_name,
         description=config.description,
@@ -883,6 +949,7 @@ def build_site(config_path: Path, *, live_reload: bool = False, version_token: s
         github_url=header_action.url,
         feedback_url=feedback_url,
         edit_url="",
+        accent=config.accent,
         live_reload=live_reload,
         live_reload_path="/__staticnest_version",
     )
@@ -946,6 +1013,7 @@ def snapshot_inputs(config_path: Path) -> dict[str, float]:
     watched_paths = [config_path, *iter_markdown_files(config.content_dir)]
     if config.nav_file and config.nav_file.exists():
         watched_paths.append(config.nav_file)
+    watched_paths.extend(logo for logo in (config.logo, config.logo_dark) if isinstance(logo, Path))
     if config.theme_dir and config.theme_dir.exists():
         watched_paths.extend(path for path in config.theme_dir.rglob("*") if path.is_file())
     return {str(path): path.stat().st_mtime for path in watched_paths if path.exists()}

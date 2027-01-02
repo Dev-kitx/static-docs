@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 from html import escape, unescape
 import re
 
@@ -10,6 +11,8 @@ from pygments import highlight as pygments_highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 from pygments.util import ClassNotFound
+
+from staticnest.icons import icon_names, render_icon
 
 
 HEADING_SLUG_RE = re.compile(r"[^a-z0-9]+")
@@ -26,6 +29,8 @@ CODE_INNER_RE = re.compile(r"<code[^>]*>(?P<code>.*?)</code>", re.DOTALL)
 FILENAME_RE = re.compile(r'<span class="filename">(?P<name>.*?)</span>', re.DOTALL)
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 HEADING_HTML_RE = re.compile(r'<h(?P<level>[2-6]) id="(?P<id>[^"]+)">(?P<body>.*?)</h(?P=level)>', re.DOTALL)
+DETAILS_RE = re.compile(r"<details(?P<attrs>[^>]*)>\s*<summary>(?P<title>.*?)</summary>", re.DOTALL)
+ELEMENT_ID_RE = re.compile(r'\sid="([^"]+)"')
 FENCE_RE = re.compile(r"^(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
 
 _formatter = HtmlFormatter(nowrap=True)
@@ -134,6 +139,35 @@ def highlight_code(language: str, code: str) -> str:
         return escape(code)
 
 
+CODE_LABELS = {
+    **dict.fromkeys(["bash", "sh", "shell", "zsh", "console"], ("terminal", "Terminal")),
+    **dict.fromkeys(["md", "markdown"], ("file-text", "Markdown")),
+    **dict.fromkeys(["python", "py"], ("file-code", "Python")),
+    **dict.fromkeys(["yaml", "yml"], ("file-cog", "YAML")),
+    "toml": ("file-cog", "TOML"),
+    "ini": ("file-cog", "INI"),
+    "json": ("braces", "JSON"),
+    **dict.fromkeys(["js", "javascript"], ("file-code", "JavaScript")),
+    **dict.fromkeys(["ts", "typescript"], ("file-code", "TypeScript")),
+    "html": ("code", "HTML"),
+    "css": ("palette", "CSS"),
+    "sql": ("database", "SQL"),
+}
+
+
+def render_code_label(language: str, title_html: str = "") -> str:
+    """Icon plus file title, or icon plus language name when there is no title."""
+    language = language.strip()
+    fallback = ("file-code", language) if language and language != "text" else ("file-text", "text")
+    icon, name = CODE_LABELS.get(language.lower(), fallback)
+    label = (
+        f'<span class="code-block-title">{title_html}</span>'
+        if title_html
+        else f'<span class="code-block-language">{escape(name)}</span>'
+    )
+    return f'<span class="code-block-meta" title="{escape(name, quote=True)}">{render_icon(icon)}{label}</span>'
+
+
 def render_code_block(language: str, code_lines: list[str]) -> str:
     raw_code = "\n".join(code_lines)
     if language.strip().lower() == "mermaid":
@@ -141,11 +175,10 @@ def render_code_block(language: str, code_lines: list[str]) -> str:
     code_html = highlight_code(language, raw_code)
     language_value = language.strip()
     language_class = f' class="language-{escape(language_value, quote=True)}"' if language_value else ""
-    language_badge = escape(language_value) if language_value else "text"
     return (
         '<div class="code-block">'
         '<div class="code-block-header">'
-        f'<span class="code-block-language">{language_badge}</span>'
+        f"{render_code_label(language)}"
         '<button class="code-copy-button" type="button" data-code-copy aria-label="Copy code">'
         '<svg class="code-copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"></path></svg>'
         '<svg class="code-check-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>'
@@ -159,12 +192,10 @@ def render_code_block(language: str, code_lines: list[str]) -> str:
 def render_code_block_shell(language: str, codehilite_html: str, title: str = "") -> str:
     if language.strip().lower() == "mermaid":
         return render_mermaid_block(extract_code_text(codehilite_html))
-    language_badge = escape(language or "text")
-    title_html = f'<span class="code-block-title">{title}</span>' if title else ""
     return (
         '<div class="code-block">'
         '<div class="code-block-header">'
-        f'<span class="code-block-meta"><span class="code-block-language">{language_badge}</span>{title_html}</span>'
+        f"{render_code_label(language, title)}"
         '<button class="code-copy-button" type="button" data-code-copy aria-label="Copy code">'
         '<svg class="code-copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"></path></svg>'
         '<svg class="code-check-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>'
@@ -221,6 +252,35 @@ def add_heading_copy_links(html: str) -> str:
     return HEADING_HTML_RE.sub(replace, html)
 
 
+def add_details_links(html: str) -> str:
+    """Give each details block a unique id, a chevron, and a copy-link button."""
+    used_ids = set(ELEMENT_ID_RE.findall(html))
+
+    def replace(match: re.Match[str]) -> str:
+        attrs = match.group("attrs")
+        title = match.group("title")
+        existing_id = ELEMENT_ID_RE.search(attrs)
+        if existing_id:
+            details_id = existing_id.group(1)
+        else:
+            base_id = slugify(unescape(HTML_TAG_RE.sub("", title)))
+            details_id = base_id
+            suffix = 1
+            while details_id in used_ids:
+                suffix += 1
+                details_id = f"{base_id}-{suffix}"
+            used_ids.add(details_id)
+            attrs = f' id="{details_id}"{attrs}'
+        return (
+            f"<details{attrs}><summary>{render_icon('chevron-right')}"
+            f'<span class="details-title">{title}</span>'
+            f'<button class="details-anchor" type="button" data-heading-anchor="{details_id}" '
+            f'aria-label="Copy section link" title="Copy section link">{render_icon("link")}</button></summary>'
+        )
+
+    return DETAILS_RE.sub(replace, html)
+
+
 def close_unclosed_fence(text: str) -> str:
     open_fence: str | None = None
     for line in text.splitlines():
@@ -251,7 +311,8 @@ def render_card(attrs: dict[str, str], body_lines: list[str] | None = None) -> s
     tag = "a" if href else "div"
     href_attr = f' href="{escape(href, quote=True)}"' if href else ""
     target_attr = ' target="_blank" rel="noreferrer"' if href.startswith(("http://", "https://")) else ""
-    icon_html = f'<span class="card-icon">{render_inline(icon)}</span>' if icon else ""
+    icon_markup = render_icon(icon) if icon in icon_names() else render_inline(icon)
+    icon_html = f'<span class="card-icon">{icon_markup}</span>' if icon else ""
     title_html = f'<h3 class="card-title">{render_inline(title)}</h3>' if title else ""
     description_text = description or body
     description_html = f'<p class="card-description">{render_inline(description_text)}</p>' if description_text else ""
@@ -350,12 +411,12 @@ def render_files(lines: list[str]) -> str:
         display_name = name.rstrip("/")
         if is_folder:
             close_to_depth(depth)
-            open_attr = " open" if depth == 0 else ""
             rows.append(
-                f'<details class="file-tree-folder" data-depth="{depth}"{open_attr}>'
+                f'<details class="file-tree-folder" data-depth="{depth}" open>'
                 f'<summary class="file-tree-row file-tree-folder-row" style="--file-depth:{depth}">'
                 '<span class="file-tree-icon file-tree-folder-icon" aria-hidden="true"></span>'
-                f'<span>{escape(display_name)}</span></summary><div class="file-tree-children">'
+                f'<span>{escape(display_name)}</span>{render_icon("chevron-right")}</summary>'
+                '<div class="file-tree-children">'
             )
             open_folders += 1
             previous_depth = depth + 1
@@ -390,6 +451,25 @@ def render_tabs(tabs: list[tuple[str, list[str]]]) -> str:
             f'<div class="tabs-panel{active}" id="{tab_id}-{index}"{hidden}>{render_rich_text(lines)}</div>'
         )
     return f'<div class="tabs"><div class="tabs-list">{"".join(triggers)}</div>{"".join(panels)}</div>'
+
+
+def render_preview(lines: list[str]) -> str:
+    """Show Markdown twice: rendered, and as copyable source behind a second tab."""
+    source = "\n".join(lines).strip("\n")
+    longest_run = max((len(run) for run in re.findall(r"`+", source)), default=0)
+    fence = "`" * max(3, longest_run + 1)
+    result_html = convert_markdown(preprocess_staticnest_blocks(lines, None))
+    source_html = convert_markdown(f"{fence}md\n{source}\n{fence}")
+    tab_id = f"preview-{hashlib.sha256(source.encode()).hexdigest()[:8]}"
+    html = (
+        '<div class="tabs preview"><div class="tabs-list">'
+        f'<button class="tabs-trigger active" type="button" data-tab-target="{tab_id}-0">Preview</button>'
+        f'<button class="tabs-trigger" type="button" data-tab-target="{tab_id}-1">Code</button></div>'
+        f'<div class="tabs-panel active" id="{tab_id}-0">{result_html}</div>'
+        f'<div class="tabs-panel" id="{tab_id}-1" hidden>{source_html}</div></div>'
+    )
+    # The page is converted again around this block, so its backticks must not read as fences.
+    return html.replace("`", "&#96;")
 
 
 def render_steps(steps: list[tuple[str, list[str]]]) -> str:
@@ -509,6 +589,17 @@ def preprocess_staticnest_blocks(lines: list[str], first_h1_index: int | None) -
                 index += 1
             continue
 
+        if stripped == "::::preview":
+            preview_lines: list[str] = []
+            index += 1
+            while index < len(lines) and lines[index].strip() != "::::":
+                preview_lines.append(lines[index])
+                index += 1
+            output.extend(["", render_preview(preview_lines), ""])
+            if index < len(lines):
+                index += 1
+            continue
+
         if stripped == ":::cards":
             directive_lines: list[str] = []
             index += 1
@@ -615,14 +706,18 @@ def preprocess_staticnest_blocks(lines: list[str], first_h1_index: int | None) -
     return "\n".join(output)
 
 
-def render_markdown_with_pymdown(text: str) -> str:
+def convert_markdown(text: str) -> str:
     md = markdown.Markdown(
         extensions=MARKDOWN_EXTENSIONS,
         extension_configs=MARKDOWN_EXTENSION_CONFIGS,
         output_format="html5",
     )
-    rendered = md.convert(close_unclosed_fence(text))
-    return add_heading_copy_links(wrap_codehilite_blocks(rendered)).replace("<hr>", "<hr />")
+    return md.convert(close_unclosed_fence(text))
+
+
+def render_markdown_with_pymdown(text: str) -> str:
+    linked = add_details_links(add_heading_copy_links(wrap_codehilite_blocks(convert_markdown(text))))
+    return linked.replace("<hr>", "<hr />")
 
 
 def render_markdown(text: str) -> RenderedPage:
