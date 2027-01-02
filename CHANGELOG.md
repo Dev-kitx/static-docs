@@ -5,6 +5,13 @@
 
 
 
+
+## [v0.4.0] - 2027-01-02
+
+### ✨ Features
+
+- **theme**: redesign docs theme and speed up page loads (#36) ([7ab3027](https://github.com/Dev-kitx/static-docs/commit/7ab30272a828cc6f4da7edd15e91cded822190c4)) by @aakashbasa
+
 ## [v0.3.2] - 2026-12-24
 
 ### 🐛 Bug Fixes
