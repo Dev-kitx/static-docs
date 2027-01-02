@@ -41,7 +41,7 @@
 .mermaid-block { margin-block: 1.5rem; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); padding: 1rem; }
 .mermaid { display: flex; justify-content: center; min-width: max-content; }
 .badges { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1rem; }
-.badge { display: inline-flex; align-items: center; width: fit-content; border: 1px solid var(--border); border-radius: 999px; padding: .18rem .6rem; background: color-mix(in oklab, var(--muted) 70%, transparent); color: var(--foreground); font-size: .78rem; font-weight: 600; line-height: 1.4; }
+.badge { display: inline-flex; align-items: center; width: fit-content; border: 1px solid var(--border); border-radius: .4rem; padding: .18rem .6rem; background: color-mix(in oklab, var(--muted) 70%, transparent); color: var(--foreground); font-size: .78rem; font-weight: 600; line-height: 1.4; }
 .badge-info { border-color: color-mix(in oklab, #2563eb 38%, var(--border)); color: #1d4ed8; background: color-mix(in oklab, #2563eb 10%, transparent); }
 .dark .badge-info { color: #7ab0ff; }
 .badge-success { border-color: color-mix(in oklab, #16a34a 40%, var(--border)); color: #15803d; background: color-mix(in oklab, #16a34a 10%, transparent); }
@@ -51,7 +51,7 @@
 .dark .badge-warning { color: #fbbf24; }
 .dark .badge-danger { color: #f87171; }
 .page-meta { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .15rem; }
-.page-badge, .page-status { display: inline-flex; align-items: center; width: fit-content; border: 1px solid var(--border); border-radius: 999px; padding: .16rem .55rem; font-size: .75rem; font-weight: 650; line-height: 1.35; }
+.page-badge, .page-status { display: inline-flex; align-items: center; width: fit-content; border: 1px solid var(--border); border-radius: .4rem; padding: .16rem .55rem; font-size: .75rem; font-weight: 650; line-height: 1.35; }
 .page-badge { background: color-mix(in oklab, var(--muted) 70%, transparent); color: var(--foreground); }
 .page-status-new { border-color: color-mix(in oklab, #16a34a 40%, var(--border)); color: #15803d; background: color-mix(in oklab, #16a34a 10%, transparent); }
 .page-status-beta { border-color: color-mix(in oklab, #d97706 42%, var(--border)); color: #b45309; background: color-mix(in oklab, #d97706 11%, transparent); }
@@ -71,7 +71,7 @@
 .params th { color: var(--muted-foreground); font-size: .78rem; font-weight: 650; text-transform: uppercase; letter-spacing: .02em; }
 .params tbody tr:last-child td { border-bottom: 0; }
 .params code { white-space: nowrap; }
-.param-required, .param-optional { display: inline-flex; border-radius: 999px; padding: .12rem .5rem; font-size: .72rem; font-weight: 650; line-height: 1.35; }
+.param-required, .param-optional { display: inline-flex; border-radius: .4rem; padding: .12rem .5rem; font-size: .72rem; font-weight: 650; line-height: 1.35; }
 .param-required { color: #b91c1c; background: color-mix(in oklab, #dc2626 10%, transparent); }
 .param-optional { color: var(--muted-foreground); background: color-mix(in oklab, var(--muted) 70%, transparent); }
 .dark .param-required { color: #f87171; }
