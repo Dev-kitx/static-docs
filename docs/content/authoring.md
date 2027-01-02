@@ -42,6 +42,33 @@ You get:
 ::param name="draft" type="boolean" description="Exclude the page from the build."
 :::
 
+## Home page
+
+Set `layout: home` to replace the normal page header with a large headline, buttons, and an install command.
+
+```yaml
+---
+title: My Project
+description: One or two sentences about the project.
+layout: home
+headline: The short promise your project makes.
+install: pip install my-project
+actions:
+  - title: Get started
+    link: getting-started.md
+  - title: GitHub
+    link: https://github.com/acme/my-project
+---
+```
+
+:::params
+::param name="headline" type="string" description="Large heading. Defaults to the page title."
+::param name="install" type="string" description="Command shown with a copy button."
+::param name="actions" type="list" description="Buttons with a `title` and a `link`. A link is a page path such as `getting-started.md`, or a URL."
+:::
+
+The right-side table of contents is hidden on a home page. Set `hide_toc: false` to show it.
+
 ## Headings
 
 Markdown headings create:

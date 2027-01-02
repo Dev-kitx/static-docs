@@ -14,17 +14,7 @@ Static Docs includes lightweight Markdown directives for common documentation pa
 
 Use cards to create a quick entry point to related pages or sections.
 
-Write:
-
-```md
-:::cards
-::card title="Configuration" description="Configure site.toml." href="/configuration/"
-::card title="Deploy" description="Deploy with GitHub Actions." href="/deployment/"
-:::
-```
-
-You get:
-
+::::preview
 :::cards
 ::card title="Callouts" description="Highlight notes, warnings, errors, success messages, and ideas." href="#callouts"
 ::card title="Badges" description="Label versions, status, and feature states inline with your docs." href="#badges"
@@ -35,72 +25,52 @@ You get:
 ::card title="Captions" description="Add descriptive captions to code blocks and other block elements." href="#captions"
 ::card title="FAQ" description="Create collapsible question and answer sections." href="#faq"
 :::
+::::
 
 ## Callouts
 
 Use callouts to draw attention to notes, warnings, success states, and errors.
 
-Write:
-
-```md
+::::preview
 :::callout type="note" title="Note"
-Directive content is rendered safely through Static Docs' Markdown renderer.
-:::
-```
-
-You get:
-
-:::callout type="warning" title="Escaped by default"
-Directive content is rendered safely through Static Docs' Markdown renderer.
+Extra context that helps but is not required.
 :::
 
-:::callout type="note" title="Note"
-Directive content is rendered safely through Static Docs' Markdown renderer.
+:::callout type="info" title="Good to know"
+Background details or a link to related reading.
 :::
 
-:::callout type="success" title="Reusable syntax"
-The same directive syntax works across every Markdown page.
+:::callout type="success" title="Tip"
+A recommended way to do something.
 :::
 
-:::callout type="info" title="Reusable syntax"
-The same directive syntax works across every Markdown page.
+:::callout type="warning" title="Careful"
+Something that could cause an unexpected result.
 :::
 
-:::callout type="danger" title="Reusable syntax"
-The same directive syntax works across every Markdown page.
+:::callout type="danger" title="Danger"
+An action that can lose data or cannot be undone.
 :::
+::::
 
 ## Badges
 
 Use badges to mark feature maturity, package support, or small metadata near headings and examples.
 
-Write:
-
-```md
+::::preview
 :::badges
 ::badge label="New" type="success"
 ::badge label="Beta" type="warning"
 ::badge label="CLI" type="info"
 ::badge label="Deprecated" type="danger"
 :::
-```
-
-You get:
-
-:::badges
-::badge label="New" type="success"
-::badge label="Beta" type="warning"
-::badge label="CLI" type="info"
-::badge label="Deprecated" type="danger"
-:::
+::::
 
 ## Steps
 
 Use steps when readers need to complete a workflow in order. Each `::step` becomes one numbered item, and the body text can include Markdown like inline code or links.
 
-Write:
-
-```md
+::::preview
 :::steps
 ::step title="Create a site"
 Run `static-docs init docs-site` to scaffold content and configuration.
@@ -109,48 +79,25 @@ Run `static-docs preview --config site.toml` while you edit Markdown.
 ::step title="Build for production"
 Run `static-docs build --config site.toml` to generate static HTML.
 :::
-```
-
-You get:
-
-:::steps
-::step title="Create a site"
-Run `static-docs init docs-site` to scaffold content and configuration.
-::step title="Preview locally"
-Run `static-docs preview --config site.toml` while you edit Markdown.
-::step title="Build for production"
-Run `static-docs build --config site.toml` to generate static HTML.
-:::
+::::
 
 ## API parameters
 
 Use API parameter tables to document function arguments, endpoint inputs, CLI options, or configuration keys.
 
-Write:
-
-```md
+::::preview
 :::params
 ::param name="config" type="Path | str" required="yes" description="Path to the `site.toml` configuration file."
 ::param name="output_dir" type="Path | str" description="Optional directory for generated static files."
 ::param name="live_reload" type="bool" description="Injects the preview reload script during local development."
 :::
-```
-
-You get:
-
-:::params
-::param name="config" type="Path | str" required="yes" description="Path to the `site.toml` configuration file."
-::param name="output_dir" type="Path | str" description="Optional directory for generated static files."
-::param name="live_reload" type="bool" description="Injects the preview reload script during local development."
-:::
+::::
 
 ## File trees
 
 Use file trees to show project layout. Folders end with `/`, and indentation controls nesting.
 
-Write:
-
-```md
+::::preview
 :::files
 content/
     _meta.js
@@ -161,52 +108,26 @@ content/
         legal.md
         index.mdx
 :::
-```
-
-You get:
-
-:::files
-content/
-    _meta.js
-    contact.md
-    index.mdx
-    about/
-        _meta.js
-        legal.md
-        index.mdx
-:::
+::::
 
 ## Tabs
 
 Use tabs to show equivalent instructions for package managers, frameworks, or operating systems.
 
-Write:
-
-```md
+::::preview
 :::tabs
 ::tab title="pip"
 Install with `pip install static-docs`.
 ::tab title="editable"
 Clone the repository and run `pip install -e .`.
 :::
-```
-
-You get:
-
-:::tabs
-::tab title="pip"
-Install with `pip install static-docs`.
-::tab title="editable"
-Clone the repository and run `pip install -e .`.
-:::
+::::
 
 ## Captions
 
 Use captions to describe code blocks, tables, images, or other block elements.
 
-Write:
-
-````md
+::::preview
 ```python
 from staticnest import build_site
 
@@ -216,34 +137,13 @@ build_site("site.toml")
 /// caption
 Build a Static Docs site from a config file.
 ///
-````
-
-You get:
-
-```python
-from staticnest import build_site
-
-build_site("site.toml")
-```
-
-/// caption
-Build a Static Docs site from a config file.
-///
+::::
 
 ## FAQ
 
 Use details blocks for FAQs and optional explanations that should not take over the page.
 
-Write:
-
-```md
-/// details | Can I use collapsible FAQ items?
-Yes. Static Docs enables `pymdownx.blocks.details`, so Markdown authors can create accessible collapsible sections.
-///
-```
-
-You get:
-
+::::preview
 /// details | Can I use collapsible FAQ items?
 Yes. Static Docs enables `pymdownx.blocks.details`, so Markdown authors can create accessible collapsible sections.
 ///
@@ -251,3 +151,16 @@ Yes. Static Docs enables `pymdownx.blocks.details`, so Markdown authors can crea
 /// details | Can details contain Markdown?
 Yes. You can include **formatted text**, links, lists, and inline code like `static-docs preview` inside a details block.
 ///
+::::
+
+## Previews
+
+Wrap any Markdown in a preview box to show the result and its source in two tabs, as on this page. The box opens and closes with four colons.
+
+```md
+::::preview
+:::badges
+::badge label="New" type="success"
+:::
+::::
+```

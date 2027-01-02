@@ -47,6 +47,27 @@ name = "static-docs"
 ::param name="nav_file" type="path" description="YAML file used for sidebar, top nav, GitHub link, and feedback link."
 ::param name="site_url" type="URL" description="Public production URL used for canonical URLs, sitemap.xml, and robots.txt."
 ::param name="base_url" type="path or URL" description="Base path used by generated links and assets."
+::param name="last_updated" type="boolean" description="Show each page's last commit date. Defaults to `true`."
+::param name="selection_feedback" type="boolean" description="Offer a GitHub issue when a reader selects text. Defaults to `true`."
+:::
+
+The "Last updated" date comes from git. It is left out when the content is not in a git repository, and in a shallow clone, where the dates would be wrong. In GitHub Actions, set `fetch-depth: 0` on `actions/checkout`.
+
+## Brand
+
+```toml
+[brand]
+name = "My Project"
+accent = "#f46e00"
+logo = "images/logo.svg"
+logo_dark = "images/logo-dark.svg"
+```
+
+:::params
+::param name="name" type="string" description="Name shown beside the logo. Defaults to the site title."
+::param name="accent" type="color" description="Color used for active links and highlights."
+::param name="logo" type="path or URL" description="Logo image, relative to `site.toml`. A neutral icon is used when it is not set."
+::param name="logo_dark" type="path or URL" description="Version of the logo for dark mode. Defaults to `logo`."
 :::
 
 ## Edit links
@@ -94,7 +115,11 @@ Navigation lives in `navigation.yml` by default.
     link: https://github.com/acme/my-project/issues
 ```
 
-Each sidebar item supports `title`, `page`, `url`, `items`, and `order`.
+Each sidebar item supports `title`, `page`, `url`, `items`, `order`, and `icon`.
+
+Entries with `items` render as dropdowns. The dropdown containing the current page starts open.
+
+`icon` takes the name of a bundled [Lucide](https://lucide.dev/icons/) icon, such as `rocket`, `book-open`, `terminal`, or `settings`. An unknown name stops the build and lists the available icons. Cards accept the same names: `::card icon="rocket" title="Getting started"`.
 
 ## Navigation result
 
@@ -102,6 +127,7 @@ Each sidebar item supports `title`, `page`, `url`, `items`, and `order`.
 - Top navigation entries come from `navigation-bar`.
 - The GitHub icon comes from `navigation-bar.github`.
 - The right-side feedback link comes from `issues.link`.
+- When `issues.link` is a GitHub issues page, selecting text on a page shows an "Open an issue" button. It fills in the quote and a link back to it.
 
 ## Page metadata
 

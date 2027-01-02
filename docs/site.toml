@@ -9,7 +9,7 @@ nav_file = "navigation.yml"
 
 [brand]
 name = "Static Docs"
-accent = "#f46e00"
+accent = "#0f766e"
 
 [links]
 github = "https://github.com/Dev-kitx/static-docs"
